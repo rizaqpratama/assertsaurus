@@ -313,6 +313,8 @@ Later, allow workflows to be registered as Playwright tests through a TypeScript
 | 7 | Testsaurus event ingestion, distributed orchestration integration |
 | 8 | Java port; evaluate Python port demand |
 
+**Proposed release boundary (awaiting confirmation):** milestones 1–3 form the first standalone public V1.0; milestones 4–7 are incremental follow-up releases. The milestone order is not a commitment to dates. Confirm this boundary before implementation planning.
+
 ### V1 minimum acceptance criteria
 
 - Install a sample test project and run web and HTTP tests with no custom driver or reporter initialization.
