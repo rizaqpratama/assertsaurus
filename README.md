@@ -4,7 +4,64 @@
 
 Assertsaurus is a proposed TypeScript automation framework powered by Playwright Test. It focuses on removing setup and configuration boilerplate while keeping native libraries accessible and supporting web, API, mobile, database, messaging and AI testing.
 
-**Status: design phase.** No implementation or installable package is claimed yet.
+**Status: early development, not on npm yet.** Working today: one config file, web and API tests, and default reports. The CLI, project generator, environment profiles and the other integrations in the design are not built yet.
+
+## Try it
+
+Needs Node 22.12+ and pnpm.
+
+```sh
+pnpm install
+pnpm --filter example-hybrid exec playwright install chromium
+pnpm build
+pnpm --filter example-hybrid test
+```
+
+[`examples/hybrid`](./examples/hybrid) creates an order through an API, then checks it in the browser.
+
+## How it works
+
+`assertsaurus.yaml` holds the settings. Every field is optional.
+
+```yaml
+web:
+  baseUrl: "${env.SHOP_URL}"
+api:
+  clients:
+    orders:
+      baseUrl: "${env.ORDERS_URL}"
+      headers:
+        Authorization: "Bearer ${env.ORDERS_TOKEN}"
+```
+
+`playwright.config.ts` turns it into normal Playwright configuration. Native settings passed here win.
+
+```ts
+import { defineConfig } from "assertsaurus/config";
+
+export default defineConfig({ testDir: "tests" });
+```
+
+Tests use native Playwright fixtures, plus `api` for named HTTP clients.
+
+```ts
+import { expect, test } from "assertsaurus";
+
+test("order page", async ({ api, page }) => {
+  const order = await (await api("orders").post("/orders", { data: { quantity: 1 } })).json();
+  await page.goto(`/orders/${order.id}`);
+  await expect(page.getByRole("heading", { name: "Order" })).toBeVisible();
+});
+```
+
+Good to know:
+
+- Unknown fields, bad values and unset environment variables stop the run before any test starts.
+- `assertsaurus.yaml` is read from the folder you run Playwright in. If it is missing, defaults apply.
+- Failed tests keep a trace, plus a screenshot for web tests. **Traces are not redacted** and can contain request headers such as tokens. Set `reporting.artifacts.trace: off` if that is a concern.
+- Paths follow Playwright's URL rules: with `baseUrl: https://x.test/v1`, a request to `/orders` goes to `https://x.test/orders`. Use `https://x.test/v1/` and `orders` to keep the prefix.
+
+Run all checks with `pnpm typecheck` and `pnpm test`.
 
 ## Design
 

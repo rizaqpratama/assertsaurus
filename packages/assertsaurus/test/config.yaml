@@ -1,0 +1,22 @@
+web:
+  baseUrl: https://shop.test
+  browser: firefox
+  headless: false
+  timeoutMs: 5000
+api:
+  clients:
+    orders:
+      baseUrl: https://orders.test
+execution:
+  workers: 3
+  fullyParallel: true
+  retries: 2
+  testTimeoutMs: 20000
+reporting:
+  allure:
+    enabled: false
+  junit:
+    outputFile: out/junit.xml
+  artifacts:
+    screenshot: "off"
+    trace: "on"

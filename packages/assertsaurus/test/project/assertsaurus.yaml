@@ -1,0 +1,14 @@
+web:
+  baseUrl: "${env.TARGET_URL}"
+  timeoutMs: 3000
+api:
+  clients:
+    orders:
+      baseUrl: "${env.TARGET_URL}"
+      headers:
+        Authorization: "Bearer ${env.ORDERS_TOKEN}"
+reporting:
+  allure:
+    resultsDir: "${env.OUT_DIR}/allure"
+  junit:
+    outputFile: "${env.OUT_DIR}/junit.xml"
