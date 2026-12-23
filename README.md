@@ -4,7 +4,7 @@
 
 Assertsaurus is a proposed TypeScript automation framework powered by Playwright Test. It focuses on removing setup and configuration boilerplate while keeping native libraries accessible and supporting web, API, mobile, database, messaging and AI testing.
 
-**Status: early development, not on npm yet.** Working today: one config file with environment profiles, web and API tests, and default reports. The CLI, project generator and the other integrations in the design are not built yet.
+**Status: early development, not on npm yet.** Working today: `init` to set up a project, one config file with environment profiles, web and API tests, and default reports. The `doctor` and `run` commands and the other integrations in the design are not built yet.
 
 ## Try it
 
@@ -18,6 +18,20 @@ pnpm --filter example-hybrid test
 ```
 
 [`examples/hybrid`](./examples/hybrid) creates an order through an API, then checks it in the browser.
+
+## Set up a project
+
+`assertsaurus init` creates a project with a small demo shop, so its tests pass before you connect your own app:
+
+```sh
+npx assertsaurus init my-tests
+```
+
+This will work once the package is on npm. Until then, build this repo and run `node packages/assertsaurus/dist/cli.js init my-tests`; the `npm install` step it suggests can't find `assertsaurus` yet.
+
+- `--preset web` or `--preset api` includes only that kind of test.
+- Existing files are kept. `package.json` and `.gitignore` are only added to.
+- If you already have a Playwright config, it adds `assertsaurus.yaml` without examples and shows the import to change.
 
 ## How it works
 
