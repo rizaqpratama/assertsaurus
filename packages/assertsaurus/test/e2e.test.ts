@@ -104,6 +104,16 @@ describe.concurrent("a project using Assertsaurus", () => {
     expect(result.output).not.toContain("passed");
   });
 
+  test("uses the selected environment and variable overrides", async ({ expect }) => {
+    // The base URL in the profile is unreachable, so this passes only if the override wins.
+    const result = await run("@staging", {
+      ASSERTSAURUS_ENV: "staging",
+      ASSERTSAURUS_WEB_BASE_URL: targetUrl,
+    });
+    expect(result.output).toContain("1 passed");
+    expect(result.exitCode).toBe(0);
+  });
+
   test("names the known clients when a test asks for an unknown one", async ({ expect }) => {
     const result = await run("@unknown-client");
     expect(result.exitCode).toBe(1);

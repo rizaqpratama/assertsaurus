@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { parse } from "yaml";
+import { isPlainObject, merge } from "./merge.js";
+import { applyOverrides, ENVIRONMENT_VARIABLE } from "./overrides.js";
 import { configSchema, type AssertsaurusConfig } from "./schema.js";
 
 export type Env = Record<string, string | undefined>;
@@ -39,7 +41,7 @@ function resolveReferences(value: unknown, env: Env, path: string[], problems: s
   if (Array.isArray(value)) {
     return value.map((item, i) => resolveReferences(item, env, [...path, String(i)], problems));
   }
-  if (value !== null && typeof value === "object") {
+  if (isPlainObject(value)) {
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [key, resolveReferences(item, env, [...path, key], problems)]),
     );
@@ -47,6 +49,41 @@ function resolveReferences(value: unknown, env: Env, path: string[], problems: s
   return value;
 }
 
+/** Takes the profiles out of the file and merges the selected one over the rest. */
+function applyEnvironment(raw: unknown, selected: string | undefined, problems: string[]): unknown {
+  if (!isPlainObject(raw)) return raw;
+  const { environments = {}, ...base } = raw;
+  if (!isPlainObject(environments)) {
+    problems.push("environments: expected a mapping of environment names to settings");
+    return base;
+  }
+
+  for (const [name, profile] of Object.entries(environments)) {
+    if (!isPlainObject(profile)) {
+      problems.push(`environments.${name}: expected a mapping of settings`);
+      continue;
+    }
+    // Other profiles may use variables that aren't set here, so only field names can be checked.
+    for (const issue of configSchema.safeParse(profile).error?.issues ?? []) {
+      if (issue.code === "unrecognized_keys") {
+        problems.push(`${["environments", name, ...issue.path].join(".")}: ${issue.message}`);
+      }
+    }
+  }
+
+  if (!selected) return base;
+  if (!Object.hasOwn(environments, selected)) {
+    const known = Object.keys(environments).join(", ") || "none";
+    problems.push(`${ENVIRONMENT_VARIABLE}: no environment named "${selected}". Configured environments: ${known}`);
+    return base;
+  }
+  return merge(base, environments[selected]);
+}
+
+/**
+ * Lowest to highest: built-in defaults, the file, the profile named by ASSERTSAURUS_ENV,
+ * then ASSERTSAURUS_* variables.
+ */
 export function parseConfig(yaml: string, env: Env = process.env, source?: string): AssertsaurusConfig {
   let raw: unknown;
   try {
@@ -56,14 +93,22 @@ export function parseConfig(yaml: string, env: Env = process.env, source?: strin
   }
 
   const problems: string[] = [];
-  const resolved = resolveReferences(raw, env, [], problems);
+  const merged = applyEnvironment(raw, env[ENVIRONMENT_VARIABLE], problems);
+  const overrides = applyOverrides(merged, env);
+  problems.push(...overrides.problems);
+  // After merging, so variables behind replaced values and unselected profiles need not be set.
+  const resolved = resolveReferences(overrides.config, env, [], problems);
   if (problems.length > 0) throw new ConfigError(problems, source);
 
   const result = configSchema.safeParse(resolved);
   if (!result.success) {
     throw new ConfigError(
       // Only paths and messages: the input itself may contain secrets.
-      result.error.issues.map((issue) => `${issue.path.join(".") || "(top level)"}: ${issue.message}`),
+      result.error.issues.map((issue) => {
+        const path = issue.path.join(".");
+        const variable = overrides.sources.get(path);
+        return `${path || "(top level)"}: ${issue.message}${variable ? ` (from ${variable})` : ""}`;
+      }),
       source,
     );
   }

@@ -119,7 +119,7 @@ Proposed precedence, lowest to highest:
 5. CLI arguments.
 6. Valid test-specific overrides (only settings whose lifecycle permits them).
 
-Configuration is resolved and schema-validated before resource creation. Unknown or invalid fields produce actionable errors; secret references resolve through trusted configuration sources, never through arbitrary evaluated expressions. Explicitly define merge semantics before stabilizing the schema. Provide a redacted effective-configuration diagnostic.
+Configuration is resolved and schema-validated before resource creation. Unknown or invalid fields produce actionable errors; secret references resolve through trusted configuration sources, never through arbitrary evaluated expressions. Merge semantics: mappings merge field by field; every other value is replaced. Profiles live under `environments` and are selected with `ASSERTSAURUS_ENV`; override variables are named after the setting path (`web.baseUrl` is `ASSERTSAURUS_WEB_BASE_URL`). Native settings in `playwright.config.ts` rank above environment variables and below CLI arguments. Provide a redacted effective-configuration diagnostic.
 
 ```yaml
 # assertsaurus.yaml — illustrative
@@ -138,6 +138,7 @@ execution:
   workers: auto
   fullyParallel: false
   retries: 0
+  testTimeoutMs: 60000 # whole test; web.timeoutMs limits each browser action
   resources:
     coordinator: local
 reporting:
@@ -253,7 +254,7 @@ A simple coordinator may block a worker while waiting for a lease; a later resou
 
 ## 8. Workflow interoperability
 
-Do not invent another competing DSL. Reuse the existing NaQAL/Chainosaurus `naqal/v1alpha1` IR as the compatibility starting point. The existing TypeScript implementation includes sequential interpretation, primitive actions, macro composition, restricted expressions, versioned selectors and pinned snapshots. Review and extract reusable modules rather than duplicating them blindly.
+Do not invent another competing DSL. Reuse the existing NaQAL/Chainosaurus `naqal/v1alpha1` IR as the compatibility starting point. The current NaQAL implementation also reads `naqal/v1alpha2`, which adds `if` and `forEach` blocks and step cleanup; decide which version to target during the reuse assessment. The existing TypeScript implementation includes sequential interpretation, primitive actions, macro composition, restricted expressions, versioned selectors and pinned snapshots. Review and extract reusable modules rather than duplicating them blindly.
 
 Three kinds of reusable building blocks:
 
@@ -284,7 +285,7 @@ steps:
 
 Keep JSON Schema as the machine-readable contract and YAML as an authoring form. Preserve approval/version pinning, selector revision semantics, restricted variable binding, snapshot hashing, macro scope and deterministic execution relative to the approved plan. External systems and explicit AI evaluation can still be nondeterministic.
 
-Existing sequential workflows should retain their behavior. Branches, loops, parallel workflow nodes and mixed-runtime execution are future extensions, not assumed features of the current IR.
+Existing sequential workflows should retain their behavior. `v1alpha1` has no branches or loops; `v1alpha2` adds sequential ones. Parallel workflow nodes and mixed-runtime execution are future extensions, not assumed features of the current IR.
 
 Chainosaurus owns visual editing and AI-assisted compilation. Approved workflows execute without an authoring-time LLM; an explicit AI action may call a model because that is part of the test itself.
 
@@ -334,7 +335,7 @@ The following are deliberately unresolved rather than hidden assumptions:
 
 - Exact Node LTS baseline, module format, package scope, open-source license and dependency version policy.
 - Whether integration packages are separately installed or bundled as presets and how optional peer dependencies are resolved.
-- Configuration merge rules, naming conventions, secret reference schema, environment selection and permitted per-test overrides.
+- Secret reference schema and permitted per-test overrides.
 - How to integrate fixture extensions and reporters without overriding existing user configurations unexpectedly.
 - How to implement cross-process local locking and later distributed leasing; which resource pool semantics are needed first.
 - Which NaQAL modules to extract/share, ownership/release strategy for the shared IR, and compatibility policy for the alpha schema; preserve existing functionality before refactoring.

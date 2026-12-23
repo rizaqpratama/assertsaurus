@@ -19,6 +19,13 @@ test("broken page", { tag: "@fails" }, async ({ page }) => {
   await page.getByRole("button", { name: "Missing" }).click();
 });
 
+test("staging settings", { tag: "@staging" }, async ({ request, api }) => {
+  expect((await request.get("/orders/123")).status()).toBe(200);
+  expect(await (await api("orders").get("/orders/123")).json()).toMatchObject({
+    authorization: "Bearer staging-token",
+  });
+});
+
 test("unknown client", { tag: "@unknown-client" }, async ({ api }) => {
   await api("payments").get("/");
 });

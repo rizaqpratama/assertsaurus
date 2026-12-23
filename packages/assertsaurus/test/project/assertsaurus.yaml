@@ -12,3 +12,12 @@ reporting:
     resultsDir: "${env.OUT_DIR}/allure"
   junit:
     outputFile: "${env.OUT_DIR}/junit.xml"
+environments:
+  staging:
+    web:
+      baseUrl: http://unreachable.invalid
+    api:
+      clients:
+        orders:
+          headers:
+            Authorization: Bearer staging-token
