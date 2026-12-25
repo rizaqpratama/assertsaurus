@@ -10,6 +10,12 @@ const apiClient = z.strictObject({
   timeoutMs: z.int().positive().optional(),
 });
 
+const poolItem = z.looseObject({ id: z.union([z.string().min(1), z.int()], { error: "expected a name or whole number" }) });
+const pool = z
+  .array(poolItem)
+  .min(1)
+  .refine((items) => new Set(items.map(({ id }) => String(id))).size === items.length, "lists an id twice");
+
 // `prefault({})` runs an omitted section through its own schema, so nested defaults still apply.
 export const configSchema = z.strictObject({
   web: z
@@ -41,6 +47,8 @@ export const configSchema = z.strictObject({
         .strictObject({
           /** How long a test may wait for the resources it needs. */
           waitTimeoutMs: z.int().positive().default(300_000),
+          /** Interchangeable things, such as test accounts. A test asks for any one of them. */
+          pools: z.record(z.string().min(1), pool).default({}),
         })
         .prefault({}),
     })
@@ -77,3 +85,4 @@ export const configSchema = z.strictObject({
 
 export type AssertsaurusConfig = z.output<typeof configSchema>;
 export type ApiClientConfig = z.output<typeof apiClient>;
+export type PoolItem = z.output<typeof poolItem>;

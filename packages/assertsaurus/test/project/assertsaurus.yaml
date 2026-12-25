@@ -7,6 +7,12 @@ api:
       baseUrl: "${env.TARGET_URL}"
       headers:
         Authorization: "Bearer ${env.ORDERS_TOKEN}"
+execution:
+  resources:
+    pools:
+      merchant:
+        - { id: 123, token: "${env.ORDERS_TOKEN}-123" }
+        - { id: 456, token: "${env.ORDERS_TOKEN}-456" }
 reporting:
   allure:
     resultsDir: "${env.OUT_DIR}/allure"

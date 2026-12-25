@@ -4,20 +4,34 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { lockResources } from "../../dist/index.js";
 
-const [directory, witness, rounds, crash] = process.argv.slice(2);
+const [directory, witness, rounds, mode] = process.argv.slice(2);
 const options = { directory, owner: `worker ${process.pid}`, waitTimeoutMs: 30_000 };
 
-if (crash) {
+if (mode === "crash") {
   await lockResources({ a: "exclusive" }, options);
   process.kill(process.pid, "SIGKILL");
 }
 
 let overlaps = 0;
-for (let i = 0; i < Number(rounds); i++) {
+for (let i = 0; mode === "pool" && i < Number(rounds); i++) {
+  // Some name an item themselves, in between those that take any.
+  const resources = i % 4 === 0 ? { "p:1": "exclusive" } : { p: "any" };
+  const { chosen, release } = await lockResources(resources, { ...options, pools: { p: [1, 2, 3] } });
+  const mark = join(witness, String(chosen.p ?? 1));
+  try {
+    writeFileSync(mark, "", { flag: "wx" });
+    if (Math.random() < 0.5) await sleep(Math.random() * 3);
+    rmSync(mark);
+  } catch {
+    overlaps++;
+  }
+  release();
+}
+for (let i = 0; mode === undefined && i < Number(rounds); i++) {
   // Opposite orders would deadlock if locks were taken one by one.
   const writer = i % 3 !== 0;
-  const mode = writer ? "exclusive" : "shared";
-  const release = await lockResources(process.pid % 2 ? { a: mode, b: mode } : { b: mode, a: mode }, options);
+  const use = writer ? "exclusive" : "shared";
+  const { release } = await lockResources(process.pid % 2 ? { a: use, b: use } : { b: use, a: use }, options);
   const mark = join(witness, `${writer ? "w" : "r"}-${process.pid}`);
   writeFileSync(mark, "");
   if (Math.random() < 0.5) await sleep(Math.random() * 3);
