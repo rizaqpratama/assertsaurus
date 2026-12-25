@@ -21,13 +21,15 @@ function readConfig(configFile: string | undefined): AssertsaurusConfig {
   return configFile === undefined && !existsSync(path) ? parseConfig("") : loadConfig(path);
 }
 
-function reporters({ allure, junit }: AssertsaurusConfig["reporting"]): ReporterDescription[] {
+function reporters({ allure, html, junit }: AssertsaurusConfig["reporting"]): ReporterDescription[] {
   const list: ReporterDescription[] = [["list"]];
   if (allure.enabled) {
     // Playwright looks reporters up from the user's project, where ours may not be visible.
     const reporter = createRequire(import.meta.url).resolve("allure-playwright");
     list.push([reporter, { resultsDir: allure.resultsDir }]);
   }
+  // Playwright's default would open a browser after a failed run and keep the terminal busy.
+  if (html.enabled) list.push(["html", { outputFolder: html.outputDir, open: "never" }]);
   if (junit.enabled) list.push(["junit", { outputFile: junit.outputFile }]);
   return list;
 }
@@ -35,21 +37,29 @@ function reporters({ allure, junit }: AssertsaurusConfig["reporting"]): Reporter
 /** Playwright configuration built from assertsaurus.yaml. Any native setting in `overrides` wins. */
 export function defineConfig(overrides: Config = {}, options: DefineConfigOptions = {}): Config {
   const { web, api, execution, reporting } = readConfig(options.configFile);
+  const browsers = [web.browser].flat();
+  // Playwright would combine our projects with the user's, and a project's browser beats `use.browserName`.
+  const native = overrides.projects !== undefined || overrides.use?.browserName !== undefined;
   const base: Config = {
+    forbidOnly: Boolean(process.env.CI),
     timeout: execution.testTimeoutMs,
     fullyParallel: execution.fullyParallel,
     retries: execution.retries,
     ...(execution.workers === "auto" ? {} : { workers: execution.workers }),
     reporter: reporters(reporting),
+    ...(browsers.length > 1 && !native
+      ? { projects: browsers.map((browserName) => ({ name: browserName, use: { browserName } })) }
+      : {}),
     use: {
       ...(web.baseUrl === undefined ? {} : { baseURL: web.baseUrl }),
-      browserName: web.browser,
+      browserName: browsers[0]!,
       headless: web.headless,
       actionTimeout: web.timeoutMs,
       navigationTimeout: web.timeoutMs,
       screenshot: SCREENSHOT[reporting.artifacts.screenshot],
       trace: TRACE[reporting.artifacts.trace],
       apiClients: api.clients,
+      resourceWaitTimeoutMs: execution.resources.waitTimeoutMs,
     },
   };
   return playwrightConfig<AssertsaurusOptions>(base, overrides);

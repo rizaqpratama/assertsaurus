@@ -41,7 +41,8 @@ function convert(text: string, schema: Schema): unknown {
   if (types.includes("boolean") && (text === "true" || text === "false")) return text === "true";
   if (types.includes("integer") && /^-?\d+$/.test(text)) return Number(text);
   // Overrides are literal, so escape them from the reference expansion that follows.
-  return text.replaceAll("${", () => "$${");
+  const literal = text.replaceAll("${", () => "$${");
+  return types.includes("array") && literal.includes(",") ? literal.split(",").map((item) => item.trim()) : literal;
 }
 
 export interface OverrideResult {

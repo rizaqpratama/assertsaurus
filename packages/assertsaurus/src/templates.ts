@@ -1,4 +1,5 @@
 import type { Preset } from "./init.js";
+import { COMMANDS, type Manager } from "./manager.js";
 
 const DEMO_URL = "http://127.0.0.1:4317";
 
@@ -39,6 +40,56 @@ export default defineConfig({
   webServer: { command: "node e2e/demo-server.mjs", url: "${DEMO_URL}" },
 });
 `;
+
+export interface WorkflowOptions {
+  /** The project's folder inside the repository, or "" for the top. */
+  folder: string;
+  manager: Manager;
+  browsers: "all" | "chromium" | "none";
+}
+
+export function githubWorkflow({ folder, manager, browsers }: WorkflowOptions): string {
+  const { ciInstall, exec } = COMMANDS[manager];
+  const defaults = folder ? `    defaults:\n      run:\n        working-directory: ${JSON.stringify(folder)}\n` : "";
+  const install = `
+      # Install every browser listed under web.browser in assertsaurus.yaml.
+      - name: Install browsers
+        run: ${exec} playwright install --with-deps${browsers === "chromium" ? " chromium" : ""}`;
+  return `name: Playwright Tests
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+${defaults}    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Install dependencies
+        run: ${ciInstall}${browsers === "none" ? "" : install}
+      - name: Run tests
+        run: ${exec} playwright test
+        # Pass the variables assertsaurus.yaml needs:
+        # env:
+        #   ASSERTSAURUS_ENV: staging
+        #   ORDERS_TOKEN: \${{ secrets.ORDERS_TOKEN }}
+      # The report holds traces of failed tests, which can contain tokens. Anyone who can
+      # read the repository can download it. Remove this step if that is a concern.
+      - uses: actions/upload-artifact@v7
+        if: \${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: ${JSON.stringify(`${folder ? `${folder}/` : ""}playwright-report/`)}
+          retention-days: 30
+`;
+}
 
 export const demoServer = `// A tiny shop, so the example tests have something to test.
 import { createServer } from "node:http";

@@ -19,9 +19,10 @@ describe("defaults", () => {
     expect(parseConfig("", {})).toEqual({
       web: { browser: "chromium", headless: true, timeoutMs: 30_000 },
       api: { clients: {} },
-      execution: { workers: "auto", fullyParallel: false, retries: 0, testTimeoutMs: 60_000 },
+      execution: { workers: "auto", fullyParallel: false, retries: 0, testTimeoutMs: 60_000, resources: { waitTimeoutMs: 300_000 } },
       reporting: {
         allure: { enabled: true, resultsDir: "allure-results" },
+        html: { enabled: true, outputDir: "playwright-report" },
         junit: { enabled: true, outputFile: "test-results/junit.xml" },
         artifacts: { screenshot: "on_failure", trace: "on_failure" },
       },
@@ -129,4 +130,13 @@ describe("loadConfig", () => {
     expect(() => loadConfig(fixture("missing.yaml"), {})).toThrow(ConfigError);
     expect(() => loadConfig(fixture("missing.yaml"), {})).toThrow(/missing\.yaml.*not found/);
   });
+});
+
+test("web.browser takes one browser or a list", () => {
+  expect(parseConfig("web: { browser: [firefox, webkit] }", {}).web.browser).toEqual(["firefox", "webkit"]);
+  expect(() => parseConfig("web: { browser: chrome }", {})).toThrow(
+    "web.browser: expected chromium, firefox or webkit, or a list of them",
+  );
+  expect(() => parseConfig("web: { browser: [] }", {})).toThrow("web.browser");
+  expect(() => parseConfig("web: { browser: [webkit, webkit] }", {})).toThrow("web.browser: lists a browser twice");
 });

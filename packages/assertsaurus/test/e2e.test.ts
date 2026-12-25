@@ -34,11 +34,11 @@ afterAll(() => {
 });
 
 /** Runs the real Playwright CLI, the way a user would. Each run gets its own output folder. */
-async function run(tag: string, env: Record<string, string | undefined> = {}) {
+async function run(tag: string, env: Record<string, string | undefined> = {}, workers = 1) {
   const out = mkdtempSync(join(tmpdir(), "assertsaurus-"));
   const child = spawn(
     process.execPath,
-    [playwrightCli, "test", "--grep", tag, "--workers", "1", "--output", join(out, "artifacts")],
+    [playwrightCli, "test", "--grep", tag, "--workers", String(workers), "--output", join(out, "artifacts")],
     {
       cwd: project,
       env: {
@@ -67,10 +67,11 @@ async function run(tag: string, env: Record<string, string | undefined> = {}) {
 const noBrowsers = { PLAYWRIGHT_BROWSERS_PATH: join(tmpdir(), "assertsaurus-no-browsers") };
 
 describe.concurrent("a project using Assertsaurus", () => {
-  test("runs web tests and writes JUnit and Allure results", async ({ expect }) => {
+  test("runs web tests and writes HTML, JUnit and Allure results", async ({ expect }) => {
     const result = await run("@web");
     expect(result.output).toContain("1 passed");
     expect(result.exitCode).toBe(0);
+    expect(result.read("html/index.html")).toContain("<html");
     expect(result.read("junit.xml")).toContain('name="native page"');
     expect(result.files.some((f) => f.endsWith("-result.json"))).toBe(true);
   });
@@ -112,6 +113,27 @@ describe.concurrent("a project using Assertsaurus", () => {
     });
     expect(result.output).toContain("1 passed");
     expect(result.exitCode).toBe(0);
+  });
+
+  test("runs each test once per listed browser", async ({ expect }) => {
+    const result = await run("@api", { ...noBrowsers, ASSERTSAURUS_WEB_BROWSER: "chromium,firefox" });
+    expect(result.output).toContain("[chromium]");
+    expect(result.output).toContain("[firefox]");
+    expect(result.output).toContain("4 passed");
+  });
+
+  test("tests in different workers take turns with an exclusive resource", async ({ expect }) => {
+    const result = await run("@locks", { ...noBrowsers, ASSERTSAURUS_ENV: "staging" }, 4);
+    expect(result.output).toContain("using 4 workers");
+    expect(result.output).toContain("4 passed");
+    expect(result.read("locks.log")).toBe("start\nend\n".repeat(4));
+  });
+
+  test("a test that waits too long fails and names the one in its way", async ({ expect }) => {
+    const result = await run("@impatient", noBrowsers, 2);
+    expect(result.output).toContain("1 passed");
+    expect(result.output).toContain("1 failed");
+    expect(result.output).toMatch(/ResourceTimeoutError: Waited 0\.2s for merchant:123\. Still ahead:\n.*impatient › (one|two)/);
   });
 
   test("names the known clients when a test asks for an unknown one", async ({ expect }) => {
