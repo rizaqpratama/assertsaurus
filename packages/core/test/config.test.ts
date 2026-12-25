@@ -19,7 +19,7 @@ describe("defaults", () => {
     expect(parseConfig("", {})).toEqual({
       web: { browser: "chromium", headless: true, timeoutMs: 30_000 },
       api: { clients: {} },
-      execution: { workers: "auto", fullyParallel: false, retries: 0, testTimeoutMs: 60_000, resources: { waitTimeoutMs: 300_000 } },
+      execution: { workers: "auto", fullyParallel: false, retries: 0, testTimeoutMs: 60_000, resources: { waitTimeoutMs: 300_000, pools: {} } },
       reporting: {
         allure: { enabled: true, resultsDir: "allure-results" },
         html: { enabled: true, outputDir: "playwright-report" },
@@ -139,4 +139,13 @@ test("web.browser takes one browser or a list", () => {
   );
   expect(() => parseConfig("web: { browser: [] }", {})).toThrow("web.browser");
   expect(() => parseConfig("web: { browser: [webkit, webkit] }", {})).toThrow("web.browser: lists a browser twice");
+});
+
+test("pool items need an id of their own and keep their other fields", () => {
+  const pools = (yaml: string) =>
+    parseConfig(`execution: { resources: { pools: { merchant: ${yaml} } } }`, { TOKEN: "t" }).execution.resources.pools;
+  expect(pools('[{ id: 1, token: "${env.TOKEN}" }, { id: b }]')).toEqual({ merchant: [{ id: 1, token: "t" }, { id: "b" }] });
+  expect(() => pools("[{ token: x }]")).toThrow("execution.resources.pools.merchant.0.id: expected a name or whole number");
+  expect(() => pools('[{ id: 1 }, { id: "1" }]')).toThrow("execution.resources.pools.merchant: lists an id twice");
+  expect(() => pools("[]")).toThrow("execution.resources.pools.merchant");
 });

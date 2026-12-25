@@ -59,6 +59,7 @@ export function defineConfig(overrides: Config = {}, options: DefineConfigOption
       screenshot: SCREENSHOT[reporting.artifacts.screenshot],
       trace: TRACE[reporting.artifacts.trace],
       apiClients: api.clients,
+      resourcePools: execution.resources.pools,
       resourceWaitTimeoutMs: execution.resources.waitTimeoutMs,
     },
   };

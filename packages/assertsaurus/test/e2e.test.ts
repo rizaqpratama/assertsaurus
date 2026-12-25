@@ -129,6 +129,24 @@ describe.concurrent("a project using Assertsaurus", () => {
     expect(result.read("locks.log")).toBe("start\nend\n".repeat(4));
   });
 
+  test("tests share a pool without ever sharing an item", async ({ expect }) => {
+    const result = await run("@pool", noBrowsers, 4);
+    expect(result.output).toContain("4 passed");
+    const lines = result.read("locks.log").trim().split("\n");
+    // Both items were in use at once, and each was always given back before its next use.
+    expect(lines.slice(0, 2).sort()).toEqual(["start 123", "start 456"]);
+    for (const id of ["123", "456"]) {
+      const own = lines.filter((line) => line.endsWith(id)).map((line) => line.split(" ")[0]);
+      expect(own).toEqual(own.map((_, i) => (i % 2 === 0 ? "start" : "end")));
+    }
+    expect(result.read("junit.xml")).toContain("merchant:123");
+  });
+
+  test("using a pool without asking for it is explained", async ({ expect }) => {
+    const result = await run("@no-pool", noBrowsers);
+    expect(result.output).toContain('Ask for one with test.use({ resources: { "merchant": "any" } })');
+  });
+
   test("a test that waits too long fails and names the one in its way", async ({ expect }) => {
     const result = await run("@impatient", noBrowsers, 2);
     expect(result.output).toContain("1 passed");

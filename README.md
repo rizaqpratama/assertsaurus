@@ -4,7 +4,7 @@
 
 Assertsaurus is a proposed TypeScript automation framework powered by Playwright Test. It focuses on removing setup and configuration boilerplate while keeping native libraries accessible and supporting web, API, mobile, database, messaging and AI testing.
 
-**Status: early development, not on npm yet.** Working today: `init` to set up a project, one config file with environment profiles, web and API tests, default reports, and locks for shared test data. The `doctor` and `run` commands and the other integrations in the design are not built yet.
+**Status: early development, not on npm yet.** Working today: `init` to set up a project, one config file with environment profiles, web and API tests, default reports, and locks and pools for shared test data. The `doctor` and `run` commands and the other integrations in the design are not built yet.
 
 ## Try it
 
@@ -103,6 +103,37 @@ test.describe("refunds", () => {
 - Waiting doesn't count towards the test's timeout, but does keep a worker busy. After 5 minutes the test fails and names the test in its way. Change this with `execution.resources.waitTimeoutMs`.
 - Locks are freed when a test fails or its worker crashes.
 - **Locks work on one machine only.** CI shards on different machines don't see each other. Two runs of the same project and `ASSERTSAURUS_ENV` on one machine do.
+
+#### Pools
+
+When any account will do, list them all and let each test take a free one. Tests then run side by side, as many at a time as there are accounts:
+
+```yaml
+execution:
+  resources:
+    pools:
+      merchant:
+        - id: 123
+          token: "${env.MERCHANT_123_TOKEN}"
+        - id: 456
+          token: "${env.MERCHANT_456_TOKEN}"
+```
+
+```ts
+test.use({ resources: { merchant: "any" } });
+
+test("refund an order", async ({ api, resource }) => {
+  const merchant = resource("merchant");
+  await api("orders").post(`/merchants/${merchant.id}/refunds`, {
+    headers: { Authorization: `Bearer ${merchant.token}` },
+  });
+});
+```
+
+- Only `id` is required. Add any other fields your tests need.
+- Reports show which item a test used, such as `merchant:123`. That is also its lock name, so a test can still ask for that one with `"merchant:123": "exclusive"`.
+- A pool under `environments` replaces the whole list.
+- Items are not cleaned between tests. Reset what the next test relies on.
 
 ### Environments and overrides
 

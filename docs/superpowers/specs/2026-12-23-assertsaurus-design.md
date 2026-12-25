@@ -141,6 +141,9 @@ execution:
   testTimeoutMs: 60000 # whole test; web.timeoutMs limits each browser action
   resources:
     waitTimeoutMs: 300000
+    pools:
+      merchant:
+        - id: 123
 reporting:
   allure:
     enabled: true
@@ -340,7 +343,7 @@ The following are deliberately unresolved rather than hidden assumptions:
 - Whether integration packages are separately installed or bundled as presets and how optional peer dependencies are resolved.
 - Secret reference schema and permitted per-test overrides.
 - How to integrate fixture extensions and reporters without overriding existing user configurations unexpectedly.
-- Distributed leasing between machines, and which resource pool semantics are needed first. Locks between processes on one machine exist: one claim file per waiting test, first come first served, all resources taken together, scoped to the project and `ASSERTSAURUS_ENV`.
+- Distributed leasing between machines. Locks between processes on one machine exist: one claim file per waiting test, first come first served, all resources taken together, scoped to the project and `ASSERTSAURUS_ENV`. Pools build on them: `{ merchant: "any" }` takes one item, whose lock is `merchant:<id>`. Taking several items from one pool is not supported yet.
 - Which NaQAL modules to extract/share, ownership/release strategy for the shared IR, and compatibility policy for the alpha schema; preserve existing functionality before refactoring.
 - DeepEval TS direct metric execution with Playwright Test, metric threshold reporting and rate/cost controls.
 - Selenium/Appium device setup, reporter adapter compatibility and CI browser installation.
