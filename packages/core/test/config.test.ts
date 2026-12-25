@@ -19,7 +19,7 @@ describe("defaults", () => {
     expect(parseConfig("", {})).toEqual({
       web: { browser: "chromium", headless: true, timeoutMs: 30_000 },
       api: { clients: {} },
-      execution: { workers: "auto", fullyParallel: false, retries: 0, testTimeoutMs: 60_000 },
+      execution: { workers: "auto", fullyParallel: false, retries: 0, testTimeoutMs: 60_000, resources: { waitTimeoutMs: 300_000 } },
       reporting: {
         allure: { enabled: true, resultsDir: "allure-results" },
         html: { enabled: true, outputDir: "playwright-report" },

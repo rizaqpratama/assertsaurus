@@ -34,11 +34,11 @@ afterAll(() => {
 });
 
 /** Runs the real Playwright CLI, the way a user would. Each run gets its own output folder. */
-async function run(tag: string, env: Record<string, string | undefined> = {}) {
+async function run(tag: string, env: Record<string, string | undefined> = {}, workers = 1) {
   const out = mkdtempSync(join(tmpdir(), "assertsaurus-"));
   const child = spawn(
     process.execPath,
-    [playwrightCli, "test", "--grep", tag, "--workers", "1", "--output", join(out, "artifacts")],
+    [playwrightCli, "test", "--grep", tag, "--workers", String(workers), "--output", join(out, "artifacts")],
     {
       cwd: project,
       env: {
@@ -120,6 +120,20 @@ describe.concurrent("a project using Assertsaurus", () => {
     expect(result.output).toContain("[chromium]");
     expect(result.output).toContain("[firefox]");
     expect(result.output).toContain("4 passed");
+  });
+
+  test("tests in different workers take turns with an exclusive resource", async ({ expect }) => {
+    const result = await run("@locks", { ...noBrowsers, ASSERTSAURUS_ENV: "staging" }, 4);
+    expect(result.output).toContain("using 4 workers");
+    expect(result.output).toContain("4 passed");
+    expect(result.read("locks.log")).toBe("start\nend\n".repeat(4));
+  });
+
+  test("a test that waits too long fails and names the one in its way", async ({ expect }) => {
+    const result = await run("@impatient", noBrowsers, 2);
+    expect(result.output).toContain("1 passed");
+    expect(result.output).toContain("1 failed");
+    expect(result.output).toMatch(/ResourceTimeoutError: Waited 0\.2s for merchant:123\. Still ahead:\n.*impatient › (one|two)/);
   });
 
   test("names the known clients when a test asks for an unknown one", async ({ expect }) => {

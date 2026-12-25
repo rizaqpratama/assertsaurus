@@ -140,7 +140,7 @@ execution:
   retries: 0
   testTimeoutMs: 60000 # whole test; web.timeoutMs limits each browser action
   resources:
-    coordinator: local
+    waitTimeoutMs: 300000
 reporting:
   allure:
     enabled: true
@@ -235,14 +235,15 @@ Parallel execution must not corrupt shared accounts, devices, fixtures or extern
 - Test-level retries must not blindly repeat side-effecting setup or actions.
 - Explicitly define resource key namespace, environment scope and CI shard/tenant boundaries.
 
-Illustrative extension (not native Playwright syntax):
+Requirements are a Playwright option holding a map of names to modes. It is not a list of objects, because Playwright reads an array whose second item is an object as a value with fixture settings:
 
 ```ts
-test("modify merchant", {
-  tag: ["@merchant", "@regression"],
-  resources: [{ key: "merchant:123", mode: "exclusive" }]
-}, async ({ api }) => {
-  // change shared test data
+test.describe("merchant", { tag: ["@merchant", "@regression"] }, () => {
+  test.use({ resources: { "merchant:123": "exclusive" } });
+
+  test("modify merchant", async ({ api }) => {
+    // change shared test data
+  });
 });
 ```
 
@@ -339,7 +340,7 @@ The following are deliberately unresolved rather than hidden assumptions:
 - Whether integration packages are separately installed or bundled as presets and how optional peer dependencies are resolved.
 - Secret reference schema and permitted per-test overrides.
 - How to integrate fixture extensions and reporters without overriding existing user configurations unexpectedly.
-- How to implement cross-process local locking and later distributed leasing; which resource pool semantics are needed first.
+- Distributed leasing between machines, and which resource pool semantics are needed first. Locks between processes on one machine exist: one claim file per waiting test, first come first served, all resources taken together, scoped to the project and `ASSERTSAURUS_ENV`.
 - Which NaQAL modules to extract/share, ownership/release strategy for the shared IR, and compatibility policy for the alpha schema; preserve existing functionality before refactoring.
 - DeepEval TS direct metric execution with Playwright Test, metric threshold reporting and rate/cost controls.
 - Selenium/Appium device setup, reporter adapter compatibility and CI browser installation.

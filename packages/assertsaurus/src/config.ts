@@ -59,6 +59,7 @@ export function defineConfig(overrides: Config = {}, options: DefineConfigOption
       screenshot: SCREENSHOT[reporting.artifacts.screenshot],
       trace: TRACE[reporting.artifacts.trace],
       apiClients: api.clients,
+      resourceWaitTimeoutMs: execution.resources.waitTimeoutMs,
     },
   };
   return playwrightConfig<AssertsaurusOptions>(base, overrides);

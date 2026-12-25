@@ -37,6 +37,12 @@ export const configSchema = z.strictObject({
       fullyParallel: z.boolean().default(false),
       retries: z.int().nonnegative().default(0),
       testTimeoutMs: z.int().positive().default(60_000),
+      resources: z
+        .strictObject({
+          /** How long a test may wait for the resources it needs. */
+          waitTimeoutMs: z.int().positive().default(300_000),
+        })
+        .prefault({}),
     })
     .prefault({}),
   reporting: z

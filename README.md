@@ -4,7 +4,7 @@
 
 Assertsaurus is a proposed TypeScript automation framework powered by Playwright Test. It focuses on removing setup and configuration boilerplate while keeping native libraries accessible and supporting web, API, mobile, database, messaging and AI testing.
 
-**Status: early development, not on npm yet.** Working today: `init` to set up a project, one config file with environment profiles, web and API tests, and default reports. The `doctor` and `run` commands and the other integrations in the design are not built yet.
+**Status: early development, not on npm yet.** Working today: `init` to set up a project, one config file with environment profiles, web and API tests, default reports, and locks for shared test data. The `doctor` and `run` commands and the other integrations in the design are not built yet.
 
 ## Try it
 
@@ -83,6 +83,26 @@ Every test then runs once per browser, API tests included. Pick one for a run wi
 ### Reports
 
 Each run writes an HTML report, Allure results and a JUnit file. Open the HTML report with `npx playwright show-report`. Allure results need [Allure](https://allurereport.org) to view. Turn any of them off with `enabled: false` under `reporting.html`, `reporting.allure` or `reporting.junit`.
+
+### Shared accounts and data
+
+Tests in different workers can get in each other's way when they use the same account or record. Name what a file or `describe` block needs, and each of its tests waits for its turn:
+
+```ts
+test.describe("refunds", () => {
+  test.use({ resources: { "merchant:123": "exclusive", catalog: "shared" } });
+
+  test("refund an order", async ({ api }) => {
+    // No other test that names merchant:123 runs now.
+  });
+});
+```
+
+- Names are up to you. `shared` users can overlap; an `exclusive` one is alone.
+- The lock covers `beforeEach`, `afterEach` and fixtures of the test, but not `beforeAll`, `afterAll` or worker fixtures.
+- Waiting doesn't count towards the test's timeout, but does keep a worker busy. After 5 minutes the test fails and names the test in its way. Change this with `execution.resources.waitTimeoutMs`.
+- Locks are freed when a test fails or its worker crashes.
+- **Locks work on one machine only.** CI shards on different machines don't see each other. Two runs of the same project and `ASSERTSAURUS_ENV` on one machine do.
 
 ### Environments and overrides
 
