@@ -1,0 +1,6 @@
+web:
+  baseUrl: http://127.0.0.1:4173
+api:
+  clients:
+    orders:
+      baseUrl: http://127.0.0.1:4173
