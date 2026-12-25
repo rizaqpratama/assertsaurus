@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const httpUrl = z.url({ protocol: /^https?$/, error: "expected an http:// or https:// URL" });
+const browserName = z.enum(["chromium", "firefox", "webkit"]);
 const captureMode = z.enum(["off", "on", "on_failure"]);
 
 const apiClient = z.strictObject({
@@ -14,7 +15,13 @@ export const configSchema = z.strictObject({
   web: z
     .strictObject({
       baseUrl: httpUrl.optional(),
-      browser: z.enum(["chromium", "firefox", "webkit"]).default("chromium"),
+      /** With a list, every test runs once per browser. */
+      browser: z
+        .union([browserName, z.array(browserName).min(1)], {
+          error: "expected chromium, firefox or webkit, or a list of them",
+        })
+        .refine((value) => typeof value === "string" || new Set(value).size === value.length, "lists a browser twice")
+        .default("chromium"),
       headless: z.boolean().default(true),
       timeoutMs: z.int().positive().default(30_000),
     })
@@ -38,6 +45,12 @@ export const configSchema = z.strictObject({
         .strictObject({
           enabled: z.boolean().default(true),
           resultsDir: z.string().min(1).default("allure-results"),
+        })
+        .prefault({}),
+      html: z
+        .strictObject({
+          enabled: z.boolean().default(true),
+          outputDir: z.string().min(1).default("playwright-report"),
         })
         .prefault({}),
       junit: z

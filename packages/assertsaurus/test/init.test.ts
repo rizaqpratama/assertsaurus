@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { parse } from "yaml";
 import { init } from "../src/init.js";
 
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -130,6 +131,53 @@ describe("in an existing project", () => {
   });
 });
 
+describe("with a GitHub workflow", () => {
+  const workflowIn = (dir: string) => {
+    const text = read(dir, ".github/workflows/playwright.yml");
+    const { test: job } = parse(text).jobs;
+    return { text, job, commands: job.steps.flatMap((step: { run?: string }) => step.run ?? []) };
+  };
+
+  test("installs, runs the tests and keeps the report", () => {
+    const dir = newFolder();
+    writeFileSync(join(dir, "package-lock.json"), "{}");
+    expect(init(dir, ["web"], { ci: "github" }).created).toContain(".github/workflows/playwright.yml");
+    const { job, commands } = workflowIn(dir);
+    expect(commands).toEqual(["npm ci", "npx playwright install --with-deps chromium", "npx playwright test"]);
+    expect(job.steps.at(-1).with.path).toBe("playwright-report/");
+    expect(job.defaults).toBeUndefined();
+  });
+
+  test("goes to the top of the repository and works in the project's folder", () => {
+    const dir = newFolder();
+    mkdirSync(join(dir, ".git"));
+    writeFileSync(join(dir, "pnpm-lock.yaml"), "");
+    init(join(dir, "apps/shop tests"), ["api"], { ci: "github" });
+    const { job, commands } = workflowIn(dir);
+    expect(job.defaults.run["working-directory"]).toBe("apps/shop tests");
+    expect(job.steps.at(-1).with.path).toBe("apps/shop tests/playwright-report/");
+    expect(commands.at(-1)).toBe("pnpm exec playwright test");
+    expect(commands.join()).not.toContain("playwright install");
+  });
+
+  test("installs every browser for a project with its own Playwright config", () => {
+    const dir = newFolder();
+    writeFileSync(join(dir, "playwright.config.js"), "module.exports = {};\n");
+    init(dir, ["web"], { ci: "github" });
+    expect(workflowIn(dir).commands[1]).toMatch(/playwright install --with-deps$/);
+  });
+
+  test("is not added unless asked for, and never replaces one", () => {
+    const dir = newFolder();
+    init(dir, ["web"]);
+    expect(existsSync(join(dir, ".github"))).toBe(false);
+    mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+    writeFileSync(join(dir, ".github/workflows/playwright.yml"), "name: mine\n");
+    expect(init(dir, ["web"], { ci: "github" }).kept).toContain(".github/workflows/playwright.yml");
+    expect(read(dir, ".github/workflows/playwright.yml")).toBe("name: mine\n");
+  });
+});
+
 describe.concurrent("the command", () => {
   test("prints the next steps for the package manager in use", async ({ expect }) => {
     const dir = newFolder();
@@ -147,11 +195,13 @@ describe.concurrent("the command", () => {
       cli(["init", "--preset", "web,mobile"], dir),
       cli(["init", "--force"], dir),
       cli(["launch"], dir),
+      cli(["init", "--ci", "jenkins"], dir),
     ]);
-    expect(results.map((r) => r.exitCode)).toEqual([2, 2, 2]);
+    expect(results.map((r) => r.exitCode)).toEqual([2, 2, 2, 2]);
     expect(results[0]!.output).toContain('Unknown preset "mobile". Available presets: web, api');
     expect(results[1]!.output).toContain("--force");
     expect(results[2]!.output).toContain('Unknown command "launch"');
+    expect(results[3]!.output).toContain('Unknown CI provider "jenkins". Available providers: github');
     expect(readdirSync(dir)).toEqual([]);
   });
 

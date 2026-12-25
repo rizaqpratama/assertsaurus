@@ -1,14 +1,27 @@
 #!/usr/bin/env node
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { init, InitError, ownVersion, PRESETS, type InitResult, type Preset } from "./init.js";
+import {
+  CI_PROVIDERS,
+  findGitRoot,
+  init,
+  InitError,
+  ownVersion,
+  PRESETS,
+  type CiProvider,
+  type InitResult,
+  type Preset,
+} from "./init.js";
+import { COMMANDS, detectManager } from "./manager.js";
 
-const HELP = `Usage: assertsaurus init [folder] [--preset web,api]
+const HELP = `Usage: assertsaurus init [folder] [--preset web,api] [--ci github]
 
 Sets up a test project in the folder (default: the current one).
 Existing files are kept.
 
 Options:
   --preset <list>  What to include: ${PRESETS.join(", ")} (default: all)
+  --ci <provider>  Add a CI workflow: ${CI_PROVIDERS.join(", ")}
   -h, --help       Show this help
   -v, --version    Show the version
 `;
@@ -25,11 +38,11 @@ function parsePresets(list: string | undefined): Preset[] {
   });
 }
 
-function commands(): { install: string; exec: string } {
-  const manager = /^(pnpm|yarn)\//.exec(process.env.npm_config_user_agent ?? "")?.[1];
-  if (manager === "pnpm") return { install: "pnpm install", exec: "pnpm exec" };
-  if (manager === "yarn") return { install: "yarn install", exec: "yarn" };
-  return { install: "npm install", exec: "npx" };
+function parseCi(name: string | undefined): CiProvider | undefined {
+  if (name === undefined) return undefined;
+  const provider = CI_PROVIDERS.find((known) => known === name);
+  if (!provider) throw new UsageError(`Unknown CI provider "${name}". Available providers: ${CI_PROVIDERS.join(", ")}`);
+  return provider;
 }
 
 function report(result: InitResult, folder: string, presets: Preset[]): string {
@@ -47,7 +60,8 @@ function report(result: InitResult, folder: string, presets: Preset[]): string {
       '  import { defineConfig } from "assertsaurus/config";   // was "@playwright/test"',
     );
   }
-  const { install, exec } = commands();
+  const root = resolve(folder);
+  const { install, exec } = COMMANDS[detectManager([root, findGitRoot(root) ?? root])];
   lines.push("", "Next:");
   if (folder !== ".") lines.push(`  cd ${/\s/.test(folder) ? `"${folder}"` : folder}`);
   lines.push(`  ${install}`);
@@ -64,6 +78,7 @@ function main(args: string[]): string {
       allowPositionals: true,
       options: {
         preset: { type: "string" },
+        ci: { type: "string" },
         help: { type: "boolean", short: "h" },
         version: { type: "boolean", short: "v" },
       },
@@ -79,7 +94,7 @@ function main(args: string[]): string {
   if (extra.length > 0) throw new UsageError(`Unexpected argument "${extra[0]}"`);
 
   const presets = parsePresets(values.preset);
-  return report(init(folder, presets), folder, presets);
+  return report(init(folder, presets, { ci: parseCi(values.ci) }), folder, presets);
 }
 
 try {

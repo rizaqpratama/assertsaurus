@@ -1,10 +1,18 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { basename, dirname, join, resolve } from "node:path";
-import { adoptedSettings, demoServer, examples, playwrightConfig, settings } from "./templates.js";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { detectManager } from "./manager.js";
+import { adoptedSettings, demoServer, examples, githubWorkflow, playwrightConfig, settings } from "./templates.js";
 
 export const PRESETS = ["web", "api"] as const;
 export type Preset = (typeof PRESETS)[number];
+
+export const CI_PROVIDERS = ["github"] as const;
+export type CiProvider = (typeof CI_PROVIDERS)[number];
+
+export interface InitOptions {
+  ci?: CiProvider | undefined;
+}
 
 export interface InitResult {
   created: string[];
@@ -76,8 +84,16 @@ function updateGitignore(text = ""): string {
   return `${text}${separator}${missing.join("\n")}\n`;
 }
 
+/** The nearest folder at or above `directory` that holds a Git repository. */
+export function findGitRoot(directory: string): string | undefined {
+  for (let current = directory; ; current = dirname(current)) {
+    if (existsSync(join(current, ".git"))) return current;
+    if (dirname(current) === current) return undefined;
+  }
+}
+
 /** Sets up a project in `directory`. Existing files are kept; package.json and .gitignore are only added to. */
-export function init(directory: string, presets: readonly Preset[]): InitResult {
+export function init(directory: string, presets: readonly Preset[], options: InitOptions = {}): InitResult {
   const root = resolve(directory);
   const result: InitResult = { created: [], updated: [], kept: [], existingPlaywright: undefined };
 
@@ -104,6 +120,20 @@ export function init(directory: string, presets: readonly Preset[]): InitResult 
     if (!readFileSync(join(root, playwright), "utf8").includes("assertsaurus/config")) {
       result.existingPlaywright = playwright;
     }
+  }
+
+  if (options.ci === "github") {
+    // GitHub only reads workflows at the top of the repository.
+    const repository = findGitRoot(root) ?? root;
+    files.push([
+      relative(root, join(repository, ".github/workflows/playwright.yml")).split(sep).join("/"),
+      githubWorkflow({
+        folder: relative(repository, root).split(sep).join("/"),
+        manager: detectManager([root, repository]),
+        // A project with its own config may use any browser.
+        browsers: playwright !== undefined ? "all" : presets.includes("web") ? "chromium" : "none",
+      }),
+    ]);
   }
 
   const write = (file: string, content: string) => {

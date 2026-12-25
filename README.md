@@ -29,6 +29,7 @@ npx assertsaurus init my-tests
 
 This will work once the package is on npm. Until then, build this repo and run `node packages/assertsaurus/dist/cli.js init my-tests`; the `npm install` step it suggests can't find `assertsaurus` yet.
 
+- `--ci github` adds a GitHub Actions workflow that runs the tests and keeps the HTML report. In a subfolder of a Git repository, it goes to the top of the repository, where GitHub looks for it. Commit your lockfile too: the workflow installs from it.
 - `--preset web` or `--preset api` includes only that kind of test.
 - Existing files are kept. `package.json` and `.gitignore` are only added to.
 - If you already have a Playwright config, it adds `assertsaurus.yaml` without examples and shows the import to change.
@@ -68,6 +69,21 @@ test("order page", async ({ api, page }) => {
 });
 ```
 
+### Browsers
+
+Tests run in Chromium. To use several browsers, list them:
+
+```yaml
+web:
+  browser: [chromium, firefox, webkit]
+```
+
+Every test then runs once per browser, API tests included. Pick one for a run with `--project=firefox`. Setting `projects` or `use.browserName` in `playwright.config.ts` replaces the list.
+
+### Reports
+
+Each run writes an HTML report, Allure results and a JUnit file. Open the HTML report with `npx playwright show-report`. Allure results need [Allure](https://allurereport.org) to view. Turn any of them off with `enabled: false` under `reporting.html`, `reporting.allure` or `reporting.junit`.
+
 ### Environments and overrides
 
 Put the differences for each environment under `environments`, then pick one with `ASSERTSAURUS_ENV=staging`.
@@ -93,10 +109,12 @@ When a setting is given in several places, the later one wins: defaults, the fil
 
 - Sections merge field by field. Any other value is replaced.
 - Variables can change a client that is in the file, but can't add one. Headers have no variable: use `${env.NAME}` in the file.
+- Separate browsers with commas: `ASSERTSAURUS_WEB_BROWSER=chromium,firefox`.
 - An empty variable counts as not set. A misspelled `ASSERTSAURUS_*` variable is an error.
 
 Good to know:
 
+- When the `CI` variable is set, a leftover `test.only` fails the run.
 - Unknown fields, bad values and unset environment variables stop the run before any test starts.
 - `assertsaurus.yaml` is read from the folder you run Playwright in. If it is missing, defaults apply.
 - Failed tests keep a trace, plus a screenshot for web tests. **Traces are not redacted** and can contain request headers such as tokens. Set `reporting.artifacts.trace: off` if that is a concern.

@@ -1,9 +1,11 @@
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { defineConfig } from "../src/config.js";
 
 const configFile = fileURLToPath(new URL("./config.yaml", import.meta.url));
+
+afterEach(() => vi.unstubAllEnvs());
 
 test("settings from the file become native Playwright settings", () => {
   expect(defineConfig({}, { configFile })).toMatchObject({
@@ -11,7 +13,7 @@ test("settings from the file become native Playwright settings", () => {
     workers: 3,
     fullyParallel: true,
     retries: 2,
-    reporter: [["list"], ["junit", { outputFile: "out/junit.xml" }]],
+    reporter: [["list"], ["html", { outputFolder: "out/html", open: "never" }], ["junit", { outputFile: "out/junit.xml" }]],
     use: {
       baseURL: "https://shop.test",
       browserName: "firefox",
@@ -34,6 +36,24 @@ test("without a config file the defaults apply", () => {
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   });
+});
+
+test("a list of browsers becomes one Playwright project each", () => {
+  vi.stubEnv("ASSERTSAURUS_WEB_BROWSER", "chromium, webkit");
+  expect(defineConfig({}, { configFile }).projects).toEqual([
+    { name: "chromium", use: { browserName: "chromium" } },
+    { name: "webkit", use: { browserName: "webkit" } },
+  ]);
+  // Native choices replace the list instead of being combined with it.
+  expect(defineConfig({ projects: [{ name: "mine" }] }, { configFile }).projects).toEqual([{ name: "mine" }]);
+  expect(defineConfig({ use: { browserName: "firefox" } }, { configFile }).projects).toBeUndefined();
+});
+
+test("a forgotten test.only fails the run on CI only", () => {
+  vi.stubEnv("CI", "");
+  expect(defineConfig().forbidOnly).toBe(false);
+  vi.stubEnv("CI", "true");
+  expect(defineConfig().forbidOnly).toBe(true);
 });
 
 test("the Allure reporter is found even when the project does not install it directly", () => {

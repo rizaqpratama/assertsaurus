@@ -10,6 +10,8 @@ api:
 reporting:
   allure:
     resultsDir: "${env.OUT_DIR}/allure"
+  html:
+    outputDir: "${env.OUT_DIR}/html"
   junit:
     outputFile: "${env.OUT_DIR}/junit.xml"
 environments:

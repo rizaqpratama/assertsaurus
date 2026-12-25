@@ -125,7 +125,7 @@ Configuration is resolved and schema-validated before resource creation. Unknown
 # assertsaurus.yaml — illustrative
 web:
   engine: playwright
-  browser: chromium
+  browser: chromium # or a list: [chromium, firefox]
   headless: true
   timeoutMs: 30000
 api:
@@ -143,6 +143,8 @@ execution:
     coordinator: local
 reporting:
   allure:
+    enabled: true
+  html:
     enabled: true
   junit:
     enabled: true
@@ -293,7 +295,7 @@ Later, allow workflows to be registered as Playwright tests through a TypeScript
 
 ## 9. Reporting and observability
 
-- Default human-readable terminal output, Allure results and JUnit XML; native Playwright HTML reporter available.
+- Default human-readable terminal output, native Playwright HTML report, Allure results and JUnit XML.
 - Structured test and nested step events including IDs, grouping metadata, timestamps, attempts, duration, status, errors and artifact references.
 - Distinguish test/assertion failures from validation and infrastructure errors; map statuses to native runner/report formats.
 - Capture screenshots, traces, logs and relevant API evidence on configured conditions.

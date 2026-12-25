@@ -67,10 +67,11 @@ async function run(tag: string, env: Record<string, string | undefined> = {}) {
 const noBrowsers = { PLAYWRIGHT_BROWSERS_PATH: join(tmpdir(), "assertsaurus-no-browsers") };
 
 describe.concurrent("a project using Assertsaurus", () => {
-  test("runs web tests and writes JUnit and Allure results", async ({ expect }) => {
+  test("runs web tests and writes HTML, JUnit and Allure results", async ({ expect }) => {
     const result = await run("@web");
     expect(result.output).toContain("1 passed");
     expect(result.exitCode).toBe(0);
+    expect(result.read("html/index.html")).toContain("<html");
     expect(result.read("junit.xml")).toContain('name="native page"');
     expect(result.files.some((f) => f.endsWith("-result.json"))).toBe(true);
   });
@@ -112,6 +113,13 @@ describe.concurrent("a project using Assertsaurus", () => {
     });
     expect(result.output).toContain("1 passed");
     expect(result.exitCode).toBe(0);
+  });
+
+  test("runs each test once per listed browser", async ({ expect }) => {
+    const result = await run("@api", { ...noBrowsers, ASSERTSAURUS_WEB_BROWSER: "chromium,firefox" });
+    expect(result.output).toContain("[chromium]");
+    expect(result.output).toContain("[firefox]");
+    expect(result.output).toContain("4 passed");
   });
 
   test("names the known clients when a test asks for an unknown one", async ({ expect }) => {
